@@ -25,3 +25,6 @@ src/app/dist/
 src/app/src/fluent/generated/
 src/mcp/target/
 .env
+TASK9.*
+.claude-tmp-*
+.claude/settings.local.json

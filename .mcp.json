@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "sn_dev_assist": {
+      "command": "./src/mcp/run.sh"
+    }
+  }
+}

@@ -4,10 +4,11 @@
  * the actual evaluation to the global-scope bridge.
  *
  * Constructor takes an optional `bridge` for unit testing. In production,
- * it falls back to `new x_tmr_dev_assist_GlobalBridge()`.
+ * it falls back to `new global.x_tmr_dev_assist_GlobalBridge()`.
  */
 function ScriptExecutor(bridge) {
-    this._bridge = bridge || new x_tmr_dev_assist_GlobalBridge(); // eslint-disable-line no-undef
+    // eslint-disable-next-line no-undef, no-unsupported-node-builtins
+    this._bridge = bridge || new global.x_tmr_dev_assist_GlobalBridge();
 }
 
 ScriptExecutor.prototype.run = function (record) {

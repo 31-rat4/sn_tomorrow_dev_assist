@@ -13,8 +13,9 @@
     "types": "now-sdk dependencies"
   },
   "devDependencies": {
-    "@servicenow/sdk": "4.7.0",
     "@servicenow/glide": "27.0.5",
+    "@servicenow/sdk": "4.7.0",
+    "jest": "^30.4.2",
     "typescript": "5.5.4"
   }
 }

@@ -1,3 +1,6 @@
+mod config;
+mod error;
+
 fn main() {
-    println!("Hello, world!");
+    println!("placeholder — Tasks 11-13 wire the real entry point.");
 }

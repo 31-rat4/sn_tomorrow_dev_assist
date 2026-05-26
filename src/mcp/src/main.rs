@@ -1,6 +1,7 @@
 mod config;
 mod error;
+mod sn_client;
 
 fn main() {
-    println!("placeholder — Tasks 11-13 wire the real entry point.");
+    println!("placeholder — see Task 13");
 }

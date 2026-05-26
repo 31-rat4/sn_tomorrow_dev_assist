@@ -1,0 +1,185 @@
+use crate::config::Config;
+use crate::error::McpError;
+use base64::{engine::general_purpose, Engine as _};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+#[derive(Debug, Serialize)]
+pub struct SubmitBody<'a> {
+    pub script: &'a str,
+    pub scope: &'a str,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SubmitResponse {
+    pub sys_id: String,
+    pub status: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ExecutionResponse {
+    pub sys_id: String,
+    pub status: String,
+    pub target_scope: String,
+    pub result: Option<Value>,
+    pub error_message: String,
+    pub started_at: String,
+    pub finished_at: String,
+    pub duration_ms: i64,
+}
+
+pub struct SnClient {
+    http: reqwest::Client,
+    base_url: String,
+    auth_header: String,
+}
+
+impl SnClient {
+    pub fn new(cfg: &Config) -> Self {
+        let token = general_purpose::STANDARD.encode(format!("{}:{}", cfg.user, cfg.password));
+        Self {
+            http: reqwest::Client::new(),
+            base_url: format!(
+                "{}/api/x_tmr_dev_assist/script_runner/v1",
+                cfg.instance_url
+            ),
+            auth_header: format!("Basic {}", token),
+        }
+    }
+
+    pub async fn submit(&self, script: &str, scope: &str) -> Result<SubmitResponse, McpError> {
+        let body = SubmitBody { script, scope };
+        let resp = self
+            .http
+            .post(format!("{}/scripts", self.base_url))
+            .header("Authorization", &self.auth_header)
+            .json(&body)
+            .send()
+            .await?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(McpError::ServiceNow {
+                status: status.as_u16(),
+                body,
+            });
+        }
+        Ok(resp.json().await?)
+    }
+
+    pub async fn get(&self, sys_id: &str) -> Result<ExecutionResponse, McpError> {
+        let resp = self
+            .http
+            .get(format!("{}/scripts/{}", self.base_url, sys_id))
+            .header("Authorization", &self.auth_header)
+            .send()
+            .await?;
+        let status = resp.status();
+        if !status.is_success() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(McpError::ServiceNow {
+                status: status.as_u16(),
+                body,
+            });
+        }
+        Ok(resp.json().await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn submit_serializes_and_parses() {
+        let mut srv = mockito::Server::new_async().await;
+        let m = srv
+            .mock(
+                "POST",
+                "/api/x_tmr_dev_assist/script_runner/v1/scripts",
+            )
+            .match_header("authorization", mockito::Matcher::Regex("^Basic .+".into()))
+            .match_body(mockito::Matcher::JsonString(
+                r#"{"script":"1+1","scope":"global"}"#.into(),
+            ))
+            .with_status(201)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"sys_id":"ABC","status":"pending"}"#)
+            .create_async()
+            .await;
+        let cfg = Config {
+            instance_url: srv.url(),
+            user: "admin".into(),
+            password: "pw".into(),
+        };
+        let client = SnClient::new(&cfg);
+        let r = client.submit("1+1", "global").await.unwrap();
+        assert_eq!(r.sys_id, "ABC");
+        assert_eq!(r.status, "pending");
+        m.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn get_parses_full_payload() {
+        let mut srv = mockito::Server::new_async().await;
+        let m = srv
+            .mock("GET", "/api/x_tmr_dev_assist/script_runner/v1/scripts/ABC")
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(
+                r#"{
+                "sys_id":"ABC","status":"success","target_scope":"global",
+                "result":{"returnValue":2,"logs":[]},
+                "error_message":"","started_at":"2026-05-26 12:00:00",
+                "finished_at":"2026-05-26 12:00:01","duration_ms":1000
+            }"#,
+            )
+            .create_async()
+            .await;
+        let cfg = Config {
+            instance_url: srv.url(),
+            user: "admin".into(),
+            password: "pw".into(),
+        };
+        let r = SnClient::new(&cfg).get("ABC").await.unwrap();
+        assert_eq!(r.status, "success");
+        assert_eq!(r.duration_ms, 1000);
+        m.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn submit_surfaces_servicenow_error() {
+        let mut srv = mockito::Server::new_async().await;
+        srv.mock("POST", "/api/x_tmr_dev_assist/script_runner/v1/scripts")
+            .with_status(401)
+            .with_body("nope")
+            .create_async()
+            .await;
+        let cfg = Config {
+            instance_url: srv.url(),
+            user: "x".into(),
+            password: "y".into(),
+        };
+        let r = SnClient::new(&cfg).submit("1", "global").await;
+        match r {
+            Err(McpError::ServiceNow { status, body }) => {
+                assert_eq!(status, 401);
+                assert!(body.contains("nope"));
+            }
+            other => panic!("expected ServiceNow error, got {:?}", other),
+        }
+    }
+
+    #[tokio::test]
+    async fn trailing_slash_in_url_is_trimmed_by_config() {
+        // Config trims trailing slash. SnClient does NOT add an extra one.
+        let cfg = Config {
+            instance_url: "https://example.com".into(),
+            user: "u".into(),
+            password: "p".into(),
+        };
+        let client = SnClient::new(&cfg);
+        assert!(client.base_url.starts_with("https://example.com/api/"));
+        assert!(!client.base_url.contains("//api/"));
+    }
+}

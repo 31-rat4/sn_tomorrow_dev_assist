@@ -22,4 +22,5 @@ target
 
 src/app/node_modules/
 src/app/dist/
+src/app/src/fluent/generated/
 src/mcp/target/

@@ -1,0 +1,6 @@
+{
+  "scope": "x_tmr_dev_assist",
+  "scopeId": "c8ce506b5a1545e6921e638ed4930ec4",
+  "name": "tmr_dev_assist",
+  "tsconfigPath": "./src/server/tsconfig.json"
+}

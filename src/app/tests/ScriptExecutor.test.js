@@ -11,6 +11,7 @@ global.GlideDateTime = function () {
     return {
         getNumericValue: () => ts,
         getDisplayValue: () => new Date(ts).toISOString().replace('T', ' ').slice(0, 19),
+        getDisplayValueInternal: () => new Date(ts).toISOString().replace('T', ' ').slice(0, 19),
     };
 };
 global.gs = {

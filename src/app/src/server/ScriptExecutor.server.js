@@ -17,7 +17,7 @@ ScriptExecutor.prototype.run = function (record) {
 
     var startedGdt = new GlideDateTime();
     record.setValue('status', 'running');
-    record.setValue('started_at', startedGdt.getDisplayValue());
+    record.setValue('started_at', startedGdt.getDisplayValueInternal());
     record.update();
 
     var startMs = startedGdt.getNumericValue();
@@ -29,7 +29,7 @@ ScriptExecutor.prototype.run = function (record) {
     }
 
     var finishedGdt = new GlideDateTime();
-    record.setValue('finished_at', finishedGdt.getDisplayValue());
+    record.setValue('finished_at', finishedGdt.getDisplayValueInternal());
     record.setValue('duration_ms', finishedGdt.getNumericValue() - startMs);
 
     if (outcome.ok) {

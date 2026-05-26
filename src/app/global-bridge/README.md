@@ -16,3 +16,10 @@ can evaluate user-submitted scripts in any installed scope.
 5. Set **Accessible from** = `All application scopes`.
 6. Paste the contents of `x_tmr_dev_assist_GlobalBridge.js` (added in Task 3) into the **Script** field.
 7. Save.
+
+## Why isn't this in the Fluent app?
+
+Scoped applications cannot author global-scope artifacts. This bridge must live
+in `global` so that `GlideScopedEvaluator` can target any installed scope
+without scope-isolation errors. It also intercepts `gs.log`/`info`/`warn`/`error`/`print`
+during evaluation so the captured logs flow back to the caller.

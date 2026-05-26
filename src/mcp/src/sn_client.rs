@@ -1,6 +1,7 @@
 use crate::config::Config;
 use crate::error::McpError;
 use base64::{engine::general_purpose, Engine as _};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -16,7 +17,7 @@ pub struct SubmitResponse {
     pub status: String,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
 pub struct ExecutionResponse {
     pub sys_id: String,
     pub status: String,
@@ -25,7 +26,13 @@ pub struct ExecutionResponse {
     pub error_message: String,
     pub started_at: String,
     pub finished_at: String,
-    pub duration_ms: i64,
+    pub duration_ms: f64,
+}
+
+/// ServiceNow's Scripted REST endpoints wrap every successful body in `{ "result": ... }`.
+#[derive(Debug, Deserialize)]
+struct SnEnvelope<T> {
+    result: T,
 }
 
 pub struct SnClient {
@@ -40,7 +47,7 @@ impl SnClient {
         Self {
             http: reqwest::Client::new(),
             base_url: format!(
-                "{}/api/x_tmr_dev_assist/script_runner/v1",
+                "{}/api/x_tmr_dev_assist/v1/script_runner",
                 cfg.instance_url
             ),
             auth_header: format!("Basic {}", token),
@@ -56,15 +63,8 @@ impl SnClient {
             .json(&body)
             .send()
             .await?;
-        let status = resp.status();
-        if !status.is_success() {
-            let body = resp.text().await.unwrap_or_default();
-            return Err(McpError::ServiceNow {
-                status: status.as_u16(),
-                body,
-            });
-        }
-        Ok(resp.json().await?)
+        let envelope: SnEnvelope<SubmitResponse> = self.parse_or_error(resp).await?;
+        Ok(envelope.result)
     }
 
     pub async fn get(&self, sys_id: &str) -> Result<ExecutionResponse, McpError> {
@@ -74,6 +74,14 @@ impl SnClient {
             .header("Authorization", &self.auth_header)
             .send()
             .await?;
+        let envelope: SnEnvelope<ExecutionResponse> = self.parse_or_error(resp).await?;
+        Ok(envelope.result)
+    }
+
+    async fn parse_or_error<T: serde::de::DeserializeOwned>(
+        &self,
+        resp: reqwest::Response,
+    ) -> Result<T, McpError> {
         let status = resp.status();
         if !status.is_success() {
             let body = resp.text().await.unwrap_or_default();
@@ -96,7 +104,7 @@ mod tests {
         let m = srv
             .mock(
                 "POST",
-                "/api/x_tmr_dev_assist/script_runner/v1/scripts",
+                "/api/x_tmr_dev_assist/v1/script_runner/scripts",
             )
             .match_header("authorization", mockito::Matcher::Regex("^Basic .+".into()))
             .match_body(mockito::Matcher::JsonString(
@@ -104,7 +112,7 @@ mod tests {
             ))
             .with_status(201)
             .with_header("content-type", "application/json")
-            .with_body(r#"{"sys_id":"ABC","status":"pending"}"#)
+            .with_body(r#"{"result":{"sys_id":"ABC","status":"pending"}}"#)
             .create_async()
             .await;
         let cfg = Config {
@@ -123,16 +131,16 @@ mod tests {
     async fn get_parses_full_payload() {
         let mut srv = mockito::Server::new_async().await;
         let m = srv
-            .mock("GET", "/api/x_tmr_dev_assist/script_runner/v1/scripts/ABC")
+            .mock("GET", "/api/x_tmr_dev_assist/v1/script_runner/scripts/ABC")
             .with_status(200)
             .with_header("content-type", "application/json")
             .with_body(
-                r#"{
+                r#"{"result":{
                 "sys_id":"ABC","status":"success","target_scope":"global",
                 "result":{"returnValue":2,"logs":[]},
                 "error_message":"","started_at":"2026-05-26 12:00:00",
                 "finished_at":"2026-05-26 12:00:01","duration_ms":1000
-            }"#,
+            }}"#,
             )
             .create_async()
             .await;
@@ -143,14 +151,14 @@ mod tests {
         };
         let r = SnClient::new(&cfg).get("ABC").await.unwrap();
         assert_eq!(r.status, "success");
-        assert_eq!(r.duration_ms, 1000);
+        assert_eq!(r.duration_ms, 1000.0);
         m.assert_async().await;
     }
 
     #[tokio::test]
     async fn submit_surfaces_servicenow_error() {
         let mut srv = mockito::Server::new_async().await;
-        srv.mock("POST", "/api/x_tmr_dev_assist/script_runner/v1/scripts")
+        srv.mock("POST", "/api/x_tmr_dev_assist/v1/script_runner/scripts")
             .with_status(401)
             .with_body("nope")
             .create_async()

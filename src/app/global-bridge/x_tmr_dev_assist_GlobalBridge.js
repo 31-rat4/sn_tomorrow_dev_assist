@@ -47,7 +47,7 @@ x_tmr_dev_assist_GlobalBridge.prototype = {
 
             if (!scope || scope === 'global') {
                 var ret = GlideEvaluator.evaluateString(wrapped);
-                if (ret instanceof Error || (ret && ret.name && ret.message)) {
+                if (this._isErrorLike(ret)) {
                     result.error = String(ret);
                     result.errorStack = ret.stack ? String(ret.stack) : '';
                 } else {
@@ -62,7 +62,7 @@ x_tmr_dev_assist_GlobalBridge.prototype = {
                 }
                 var gse = new GlideScopedEvaluator();
                 var ret2 = gse.evaluateScript(host, 'script');
-                if (ret2 instanceof Error || (ret2 && ret2.name && ret2.message)) {
+                if (this._isErrorLike(ret2)) {
                     result.error = String(ret2);
                     result.errorStack = ret2.stack ? String(ret2.stack) : '';
                 } else {
@@ -93,6 +93,15 @@ x_tmr_dev_assist_GlobalBridge.prototype = {
         } catch (e) {
             return String(value);
         }
+    },
+
+    _isErrorLike: function (ret) {
+        if (ret instanceof Error) return true;
+        if (!ret || typeof ret !== 'object') return false;
+        if (typeof ret.name !== 'string' || typeof ret.message !== 'string') return false;
+        // GlideRecord/GlideElement carry getValue — they're user data, not errors.
+        if (typeof ret.getValue === 'function') return false;
+        return true;
     },
 
     _getHostInclude: function (scope) {

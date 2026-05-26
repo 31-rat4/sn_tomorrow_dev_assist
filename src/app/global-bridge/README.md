@@ -19,6 +19,7 @@ can evaluate user-submitted scripts in any installed scope.
 
 ## Why isn't this in the Fluent app?
 
+The "Fluent app" is the scoped application (`x_tmr_dev_assist`) under `src/app/` — written with the ServiceNow Fluent SDK and deployable via `now-sdk install`.
 Scoped applications cannot author global-scope artifacts. This bridge must live
 in `global` so that `GlideScopedEvaluator` can target any installed scope
 without scope-isolation errors. It also intercepts `gs.log`/`info`/`warn`/`error`/`print`

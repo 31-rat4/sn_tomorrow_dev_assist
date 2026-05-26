@@ -22,5 +22,4 @@ target
 
 src/app/node_modules/
 src/app/dist/
-src/app/target/
 src/mcp/target/

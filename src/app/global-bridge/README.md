@@ -12,7 +12,7 @@ can evaluate user-submitted scripts in any installed scope.
 1. Switch your instance to **Global** application scope.
 2. Navigate to **System Definition → Script Includes → New**.
 3. Set **Name** = `x_tmr_dev_assist_GlobalBridge`.
-4. Set **API Name** = `global.x_tmr_dev_assist_GlobalBridge`.
+4. The **API Name** will auto-populate as `global.x_tmr_dev_assist_GlobalBridge` (ServiceNow prepends the scope). Leave it.
 5. Set **Accessible from** = `All application scopes`.
-6. Paste the contents of `x_tmr_dev_assist_GlobalBridge.js` into the **Script** field.
+6. Paste the contents of `x_tmr_dev_assist_GlobalBridge.js` (added in Task 3) into the **Script** field.
 7. Save.

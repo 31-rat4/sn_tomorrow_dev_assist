@@ -7,7 +7,7 @@
  * The new row's status starts as 'pending'; the async business rule
  * (Task 5) picks it up and runs it.
  */
-module.exports = function submitScript(request, response) {
+function submitScript(request, response) {
     var body = (request && request.body && request.body.data) || {};
     var script = body.script;
     if (!script || typeof script !== 'string') {
@@ -28,4 +28,16 @@ module.exports = function submitScript(request, response) {
 
     response.setStatus(201);
     response.setBody({ sys_id: String(sysId), status: 'pending' });
-};
+}
+
+// Jest: enable `require(...)` in unit tests.
+if (typeof module !== 'undefined' && typeof module.exports !== 'undefined') {
+    module.exports = submitScript;
+}
+
+// ServiceNow Scripted REST runtime: `request`/`response` are bound globals on each call.
+// eslint-disable-next-line no-undef
+if (typeof request !== 'undefined' && typeof response !== 'undefined') {
+    // eslint-disable-next-line no-undef
+    submitScript(request, response);
+}

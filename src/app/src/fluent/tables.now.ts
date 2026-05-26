@@ -5,7 +5,7 @@ import {
     JsonColumn,
     MultiLineTextColumn,
     DateTimeColumn,
-    IntegerColumn,
+    DecimalColumn,
     ReferenceColumn,
 } from '@servicenow/sdk/core'
 
@@ -37,7 +37,7 @@ export const x_tmr_dev_assist_script_execution = Table({
         error_message: MultiLineTextColumn({ label: 'Error Message' }),
         started_at: DateTimeColumn({ label: 'Started At' }),
         finished_at: DateTimeColumn({ label: 'Finished At' }),
-        duration_ms: IntegerColumn({ label: 'Duration (ms)' }),
+        duration_ms: DecimalColumn({ label: 'Duration (ms)' }),
         requested_by: ReferenceColumn({
             label: 'Requested By',
             referenceTable: 'sys_user',

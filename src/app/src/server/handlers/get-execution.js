@@ -7,7 +7,7 @@
  * Response 400: { error } — when sys_id path param missing
  * Response 404: { error, sys_id } — when row not found
  */
-module.exports = function getExecution(request, response) {
+function getExecution(request, response) {
     var sysId = request && request.pathParams && request.pathParams.sys_id;
     if (!sysId) {
         response.setStatus(400);
@@ -41,4 +41,16 @@ module.exports = function getExecution(request, response) {
         finished_at: String(gr.getValue('finished_at') || ''),
         duration_ms: Number(gr.getValue('duration_ms') || 0),
     });
-};
+}
+
+// Jest: enable `require(...)` in unit tests.
+if (typeof module !== 'undefined' && typeof module.exports !== 'undefined') {
+    module.exports = getExecution;
+}
+
+// ServiceNow Scripted REST runtime: `request`/`response` are bound globals on each call.
+// eslint-disable-next-line no-undef
+if (typeof request !== 'undefined' && typeof response !== 'undefined') {
+    // eslint-disable-next-line no-undef
+    getExecution(request, response);
+}

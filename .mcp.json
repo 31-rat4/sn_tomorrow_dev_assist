@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "sn_dev_assist": {
-      "command": "./src/mcp/run.sh"
+      "command": "/home/rodz/Projects/opensource/sn_tomorrow_dev_assist/src/mcp/run.sh"
     }
   }
 }

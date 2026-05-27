@@ -22,11 +22,24 @@ pub struct ExecutionResponse {
     pub sys_id: String,
     pub status: String,
     pub target_scope: String,
+    /// The script's outcome. `null` while pending; `{returnValue, logs}` on
+    /// success; a raw string if the result column couldn't be parsed as JSON.
+    #[schemars(schema_with = "result_field_schema")]
     pub result: Option<Value>,
     pub error_message: String,
     pub started_at: String,
     pub finished_at: String,
     pub duration_ms: f64,
+}
+
+// Claude Code's MCP validator rejects properties whose schema is the bare
+// literal `true` (schemars' default for serde_json::Value). Override with an
+// explicit union schema that signals "object | array | scalar | null".
+fn result_field_schema(_gen: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::Schema::try_from(serde_json::json!({
+        "description": "Script outcome: typically {returnValue, logs} on success, null while pending, or a raw string fallback.",
+        "type": ["object", "array", "string", "number", "boolean", "null"]
+    })).expect("static schema is valid")
 }
 
 /// ServiceNow's Scripted REST endpoints wrap every successful body in `{ "result": ... }`.

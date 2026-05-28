@@ -1,4 +1,4 @@
-use crate::config::Config;
+use crate::config::{AuthConfig, Config};
 use crate::error::McpError;
 use base64::{engine::general_purpose, Engine as _};
 use schemars::JsonSchema;
@@ -56,14 +56,21 @@ pub struct SnClient {
 
 impl SnClient {
     pub fn new(cfg: &Config) -> Self {
-        let token = general_purpose::STANDARD.encode(format!("{}:{}", cfg.user, cfg.password));
+        let auth_header = match &cfg.auth {
+            AuthConfig::Bearer(token) => format!("Bearer {}", token),
+            AuthConfig::Basic { user, password } => {
+                let token =
+                    general_purpose::STANDARD.encode(format!("{}:{}", user, password));
+                format!("Basic {}", token)
+            }
+        };
         Self {
             http: reqwest::Client::new(),
             base_url: format!(
                 "{}/api/x_tmr_dev_assist/v1/script_runner",
                 cfg.instance_url
             ),
-            auth_header: format!("Basic {}", token),
+            auth_header,
         }
     }
 
@@ -130,8 +137,10 @@ mod tests {
             .await;
         let cfg = Config {
             instance_url: srv.url(),
-            user: "admin".into(),
-            password: "pw".into(),
+            auth: AuthConfig::Basic {
+                user: "admin".into(),
+                password: "pw".into(),
+            },
         };
         let client = SnClient::new(&cfg);
         let r = client.submit("1+1", "global").await.unwrap();
@@ -159,8 +168,10 @@ mod tests {
             .await;
         let cfg = Config {
             instance_url: srv.url(),
-            user: "admin".into(),
-            password: "pw".into(),
+            auth: AuthConfig::Basic {
+                user: "admin".into(),
+                password: "pw".into(),
+            },
         };
         let r = SnClient::new(&cfg).get("ABC").await.unwrap();
         assert_eq!(r.status, "success");
@@ -178,8 +189,10 @@ mod tests {
             .await;
         let cfg = Config {
             instance_url: srv.url(),
-            user: "x".into(),
-            password: "y".into(),
+            auth: AuthConfig::Basic {
+                user: "x".into(),
+                password: "y".into(),
+            },
         };
         let r = SnClient::new(&cfg).submit("1", "global").await;
         match r {
@@ -196,11 +209,41 @@ mod tests {
         // Config trims trailing slash. SnClient does NOT add an extra one.
         let cfg = Config {
             instance_url: "https://example.com".into(),
-            user: "u".into(),
-            password: "p".into(),
+            auth: AuthConfig::Basic {
+                user: "u".into(),
+                password: "p".into(),
+            },
         };
         let client = SnClient::new(&cfg);
         assert!(client.base_url.starts_with("https://example.com/api/"));
         assert!(!client.base_url.contains("//api/"));
+    }
+
+    #[tokio::test]
+    async fn submit_uses_bearer_when_token_set() {
+        let mut srv = mockito::Server::new_async().await;
+        let m = srv
+            .mock(
+                "POST",
+                "/api/x_tmr_dev_assist/v1/script_runner/scripts",
+            )
+            .match_header(
+                "authorization",
+                mockito::Matcher::Regex("^Bearer tok-123$".into()),
+            )
+            .with_status(201)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"result":{"sys_id":"XYZ","status":"pending"}}"#)
+            .create_async()
+            .await;
+        let cfg = Config {
+            instance_url: srv.url(),
+            auth: AuthConfig::Bearer("tok-123".into()),
+        };
+        let client = SnClient::new(&cfg);
+        let r = client.submit("gs.info('hi')", "global").await.unwrap();
+        assert_eq!(r.sys_id, "XYZ");
+        assert_eq!(r.status, "pending");
+        m.assert_async().await;
     }
 }

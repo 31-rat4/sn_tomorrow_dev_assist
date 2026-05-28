@@ -28,5 +28,23 @@ RestApi({
             version: 1,
             enforceAcl: [restExecuteAcl],
         },
+        {
+            $id: Now.ID['route-auth-context'],
+            name: 'Auth Context',
+            path: '/auth/context',
+            method: 'GET',
+            script: Now.include('../server/handlers/auth-context.js'),
+            version: 1,
+            enforceAcl: [restExecuteAcl],
+        },
+        {
+            $id: Now.ID['route-save-virtual-key'],
+            name: 'Save Virtual Key',
+            path: '/settings/virtual_key',
+            method: 'POST',
+            script: Now.include('../server/handlers/save-virtual-key.js'),
+            version: 1,
+            enforceAcl: [restExecuteAcl],
+        },
     ],
 })
